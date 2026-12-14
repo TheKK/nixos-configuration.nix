@@ -16,9 +16,21 @@
       home-manager,
       ...
     }:
-    {
+    let
+      nixpkgs-overlays = [
+        (final: prev: {
+          nixpkgs-unstable = nixpkgs-unstable.legacyPackages.${final.system};
+          noctalia = inputs.noctalia.packages.${final.system}.default;
+          krita = final.nixpkgs-unstable.krita;
+	  inherit (final.nixpkgs-unstable)
+	    pipewire-control-center;
+        })
+        (import ./overlays/krita.nix)
+      ];
+      
+    in {
       formatter.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.nixfmt-tree;
-      legacyPackages.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux;
+      legacyPackages.x86_64-linux = nixpkgs.legacyPackages.x86_64-linux.appendOverlays nixpkgs-overlays;
 
       # replace 'joes-desktop' with your hostname here.
       nixosConfigurations.kks-nixos = nixpkgs.lib.nixosSystem rec {
@@ -27,20 +39,12 @@
           (
             { ... }:
             {
-              nixpkgs.overlays = [
-                (final: prev: {
-                  nixpkgs-unstable = nixpkgs-unstable.legacyPackages.${system};
-                  noctalia = inputs.noctalia.packages.${system}.default;
-                  krita = final.nixpkgs-unstable.krita;
-                })
-                (import ./overlays/krita.nix)
-              ];
+              nixpkgs.overlays = nixpkgs-overlays;
             }
           )
           ./configuration.nix
           nixos-hardware.nixosModules.dell-xps-13-9343
           ./cachix.nix
-          ./workaround-configuration.nix
           home-manager.nixosModules.home-manager
           {
             home-manager.useGlobalPkgs = true;
